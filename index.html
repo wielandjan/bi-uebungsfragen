@@ -33,7 +33,8 @@
       <select id="modus">
         <option value="alle">Alle Fragen</option>
         <option value="offen">Noch nicht bearbeitete</option>
-        <option value="falsch">Falsch/teilweise beantwortete</option>
+        <option value="falsch">Falsch/teilweise beantwortete (alle Runden)</option>
+        <option value="letzte" id="optLetzte">Falsche aus der letzten Runde</option>
       </select>
       <label><input type="checkbox" id="mischOpt" checked> Antwortmöglichkeiten mischen</label>
     </div>
@@ -53,6 +54,7 @@
     <div class="bar">
       <button class="primary" id="btnPruef" onclick="pruefe()">Antwort prüfen</button>
       <button id="btnNext" onclick="weiter()">Nächste Frage</button>
+      <button id="btnWdh" onclick="wiederhole()" style="display:none">Falsche dieser Runde wiederholen</button>
       <button onclick="zurueck()">Zur Auswahl</button>
       <span class="stat" id="qstat"></span>
     </div>
@@ -91,6 +93,7 @@ function zeigeThemen() {
     return `<label><span><input type="checkbox" class="th" value="${i}" checked> ${t}</span><small>${qs.length} Fragen · bearbeitet ${bearb} · korrekt ${ok}</small></label>`;
   }).join("");
   $("themen").dataset.list = JSON.stringify(themen);
+  $("optLetzte").textContent = `Falsche aus der letzten Runde (${letzteLaden().length})`;
   $("startinfo").textContent = "";
 }
 function alleThemen(v) { document.querySelectorAll(".th").forEach(c => c.checked = v); }
@@ -98,7 +101,17 @@ let resetBereit = false;
 function resetKlick() { const b = $("btnReset"); if (!resetBereit) { resetBereit = true; b.textContent = "Wirklich löschen? Nochmal klicken"; setTimeout(() => { resetBereit = false; b.textContent = "Fortschritt zurücksetzen"; }, 4000); return; } resetBereit = false; b.textContent = "Fortschritt zurücksetzen"; resetKurs(); $("startinfo").textContent = "Fortschritt gelöscht."; }
 function resetKurs() { const k = $("kurs").value; META.filter(q => inK(q, k)).forEach(q => delete prog[q.id]); save(); zeigeThemen(); }
 
-let liste = [], idx = 0, cur = null, richtig = 0, geprueft = 0, gepruefteFrage = false;
+let liste = [], idx = 0, cur = null, richtig = 0, geprueft = 0, gepruefteFrage = false, rundeFalsch = [];
+const LK = LS + "_letzte";
+function letzteLaden() { try { return JSON.parse(localStorage.getItem(LK) || "[]"); } catch (e) { return []; } }
+function letzteSpeichern() { try { localStorage.setItem(LK, JSON.stringify(rundeFalsch)); } catch (e) {} }
+function starteListe(qs) {
+  liste = shuffle(qs); idx = 0; richtig = 0; geprueft = 0; rundeFalsch = [];
+  $("btnWdh").style.display = "none";
+  $("start").style.display = "none"; $("quiz").style.display = "";
+  zeige();
+}
+function wiederhole() { const ids = rundeFalsch.slice(); starteListe(META.filter(q => ids.includes(q.id))); }
 function starte() {
   const k = $("kurs").value, themen = JSON.parse($("themen").dataset.list);
   const gew = [...document.querySelectorAll(".th:checked")].map(c => themen[+c.value]);
@@ -106,10 +119,9 @@ function starte() {
   const m = $("modus").value;
   if (m === "offen") qs = qs.filter(q => !(q.id in prog));
   if (m === "falsch") qs = qs.filter(q => (q.id in prog) && prog[q.id] < 1);
+  if (m === "letzte") { const L = letzteLaden(); qs = qs.filter(q => L.includes(q.id)); }
   if (!qs.length) { $("startinfo").textContent = "Keine passenden Fragen."; return; }
-  liste = shuffle(qs); idx = 0; richtig = 0; geprueft = 0;
-  $("start").style.display = "none"; $("quiz").style.display = "";
-  zeige();
+  starteListe(qs);
 }
 function zeige() {
   cur = liste[idx]; gepruefteFrage = false;
@@ -133,6 +145,10 @@ window.addEventListener("message", e => {
     const sc = Math.round(e.data.score * 1000) / 1000;
     prog[cur.id] = sc; save(); geprueft++; if (sc === 1) richtig++;
     $("qstat").textContent = `Diese Runde: ${richtig}/${geprueft} korrekt`;
+    if (sc < 1 && !rundeFalsch.includes(cur.id)) rundeFalsch.push(cur.id);
+    letzteSpeichern();
+    $("btnWdh").style.display = rundeFalsch.length ? "" : "none";
+    $("btnWdh").textContent = `Falsche dieser Runde wiederholen (${rundeFalsch.length})`;
   }
 });
 function weiter() { if (idx + 1 < liste.length) { idx++; zeige(); } else { const t = `Runde beendet: ${richtig}/${geprueft} korrekt.`; zurueck(); $("startinfo").textContent = t; } }
