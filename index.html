@@ -159,7 +159,8 @@ function weiter() { if (idx + 1 < liste.length) { idx++; zeige(); } else { zeige
 function zeigeErgebnis() {
   const max = liste.reduce((a, q) => a + maxP(q), 0), proz = max ? punkte / max * 100 : 0;
   zurueck();
-  $("startinfo").innerHTML = `<b>Ergebnis (wie Klausur):</b> ${zahl(punkte)} von ${max} Punkten = <b>${zahl(proz)} %</b><br>`
+  $("startinfo").innerHTML = `<b>Ergebnis (wie Klausur):</b> <b>${zahl(proz / 100 * 20)} von 20 Klausurpunkten</b> = <b>${zahl(proz)} %</b><br>`
+    + `Rohpunkte: ${zahl(punkte)} von ${max}<br>`
     + `${richtig}/${liste.length} Fragen voll korrekt · ${geprueft} von ${liste.length} geprüft (nicht geprüft = 0 Punkte)<br>`
     + `<small>Punkte je Frage = Schwierigkeit × Anteil richtig (Teilpunkte möglich).</small>`;
 }
