@@ -101,12 +101,15 @@ let resetBereit = false;
 function resetKlick() { const b = $("btnReset"); if (!resetBereit) { resetBereit = true; b.textContent = "Wirklich löschen? Nochmal klicken"; setTimeout(() => { resetBereit = false; b.textContent = "Fortschritt zurücksetzen"; }, 4000); return; } resetBereit = false; b.textContent = "Fortschritt zurücksetzen"; resetKurs(); $("startinfo").textContent = "Fortschritt gelöscht."; }
 function resetKurs() { const k = $("kurs").value; META.filter(q => inK(q, k)).forEach(q => delete prog[q.id]); save(); zeigeThemen(); }
 
-let liste = [], idx = 0, cur = null, richtig = 0, geprueft = 0, gepruefteFrage = false, rundeFalsch = [];
+let liste = [], idx = 0, cur = null, richtig = 0, geprueft = 0, gepruefteFrage = false, rundeFalsch = [], punkte = 0;
+const maxP = q => q.s ?? 1;
+const zahl = x => String(x).replace(".", ",");
+const punkteText = () => `Punkte: ${zahl(punkte)} / ${liste.slice(0, idx + 1).reduce((a, q) => a + maxP(q), 0)}`;
 const LK = LS + "_letzte";
 function letzteLaden() { try { return JSON.parse(localStorage.getItem(LK) || "[]"); } catch (e) { return []; } }
 function letzteSpeichern() { try { localStorage.setItem(LK, JSON.stringify(rundeFalsch)); } catch (e) {} }
 function starteListe(qs) {
-  liste = shuffle(qs); idx = 0; richtig = 0; geprueft = 0; rundeFalsch = [];
+  liste = shuffle(qs); idx = 0; richtig = 0; geprueft = 0; rundeFalsch = []; punkte = 0;
   $("btnWdh").style.display = "none";
   $("start").style.display = "none"; $("quiz").style.display = "";
   zeige();
@@ -133,7 +136,7 @@ function zeige() {
   $("frame").srcdoc = doc;
   $("btnPruef").disabled = false;
   $("btnNext").textContent = idx + 1 < liste.length ? "Nächste Frage" : "Fertig";
-  $("qstat").textContent = geprueft ? `Diese Runde: ${richtig}/${geprueft} korrekt` : "";
+  $("qstat").textContent = geprueft ? `Diese Runde: ${richtig}/${geprueft} korrekt · ${punkteText()}` : "";
   window.scrollTo(0, 0);
 }
 function pruefe() { $("btnPruef").disabled = true; $("frame").contentWindow.postMessage({ kb: "pruefe" }, "*"); }
@@ -144,14 +147,22 @@ window.addEventListener("message", e => {
     gepruefteFrage = true;
     const sc = Math.round(e.data.score * 1000) / 1000;
     prog[cur.id] = sc; save(); geprueft++; if (sc === 1) richtig++;
-    $("qstat").textContent = `Diese Runde: ${richtig}/${geprueft} korrekt`;
+    punkte += e.data.score * maxP(cur);
+    $("qstat").textContent = `Diese Runde: ${richtig}/${geprueft} korrekt · ${punkteText()}`;
     if (sc < 1 && !rundeFalsch.includes(cur.id)) rundeFalsch.push(cur.id);
     letzteSpeichern();
     $("btnWdh").style.display = rundeFalsch.length ? "" : "none";
     $("btnWdh").textContent = `Falsche dieser Runde wiederholen (${rundeFalsch.length})`;
   }
 });
-function weiter() { if (idx + 1 < liste.length) { idx++; zeige(); } else { const t = `Runde beendet: ${richtig}/${geprueft} korrekt.`; zurueck(); $("startinfo").textContent = t; } }
+function weiter() { if (idx + 1 < liste.length) { idx++; zeige(); } else { zeigeErgebnis(); } }
+function zeigeErgebnis() {
+  const max = liste.reduce((a, q) => a + maxP(q), 0), proz = max ? punkte / max * 100 : 0;
+  zurueck();
+  $("startinfo").innerHTML = `<b>Ergebnis (wie Klausur):</b> ${zahl(punkte)} von ${max} Punkten = <b>${zahl(proz)} %</b><br>`
+    + `${richtig}/${liste.length} Fragen voll korrekt · ${geprueft} von ${liste.length} geprüft (nicht geprüft = 0 Punkte)<br>`
+    + `<small>Punkte je Frage = Schwierigkeit × Anteil richtig (Teilpunkte möglich).</small>`;
+}
 function zurueck() { $("quiz").style.display = "none"; $("start").style.display = ""; zeigeThemen(); }
 zeigeThemen();
 </script>
