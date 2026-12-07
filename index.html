@@ -37,6 +37,7 @@
         <option value="letzte" id="optLetzte">Falsche aus der letzten Runde</option>
       </select>
       <label><input type="checkbox" id="mischOpt" checked> Antwortmöglichkeiten mischen</label>
+      <label><input type="checkbox" id="lueckeOpt"> Nur Lückentexte</label>
     </div>
     <div class="row"><button onclick="alleThemen(true)">Alle Themen</button><button onclick="alleThemen(false)">Keine</button></div>
     <div id="themen" class="topics"></div>
@@ -119,6 +120,7 @@ function starte() {
   const k = $("kurs").value, themen = JSON.parse($("themen").dataset.list);
   const gew = [...document.querySelectorAll(".th:checked")].map(c => themen[+c.value]);
   let qs = META.filter(q => inK(q, k) && gew.includes(themaName(q, k)));
+  if ($("lueckeOpt").checked) qs = qs.filter(q => /anz_lueckentexte/.test(HTML[q.id]));
   const m = $("modus").value;
   if (m === "offen") qs = qs.filter(q => !(q.id in prog));
   if (m === "falsch") qs = qs.filter(q => (q.id in prog) && prog[q.id] < 1);
